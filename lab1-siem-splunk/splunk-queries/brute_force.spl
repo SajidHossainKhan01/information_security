@@ -1,0 +1,14 @@
+/*
+ * brute_force.spl
+ * Use Case 2: Account Brute-Force Activity Detection
+ * Detects repeated failed logon attempts (Event ID 4625).
+ *
+ * BOTSv1 | Windows Security Event Log
+ * Event ID 4625 = An account failed to log on
+ */
+
+index=botsv1 source="WinEventLog:Security" EventCode=4625
+| stats count by Account_Name, src_ip, host
+| where count > 5
+| sort -count
+| rename count as "Failed_Attempts", Account_Name as "Target_Account"

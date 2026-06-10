@@ -1,0 +1,69 @@
+/*
+ * t1059_powershell.spl
+ * Assignment: Adversary Emulation & Detection Lab
+ *
+ * ATT&CK Technique : T1059.001 — Command and Scripting Interpreter: PowerShell
+ * Tactic           : Execution
+ * Atomic Test      : Invoke-AtomicTest T1059.001
+ *
+ * Detection Logic:
+ *   Attackers abuse PowerShell for: downloading payloads, executing in-memory
+ *   code, bypassing execution policy, and living-off-the-land. Key indicators:
+ *
+ *   Suspicious flags:
+ *     -ExecutionPolicy Bypass   → bypass script restrictions
+ *     -WindowStyle Hidden       → hide the console window
+ *     -EncodedCommand / -enc    → obfuscated Base64 command
+ *     IEX / Invoke-Expression   → execute downloaded string (common in loaders)
+ *     DownloadFile / WebClient  → pulling remote payloads
+ *     -NonInteractive           → no user interaction (automated)
+ *
+ * Sysmon Event ID 1: Process Create
+ */
+
+index=main
+    sourcetype="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational"
+    EventCode=1
+    Image="*\\powershell.exe"
+| eval cmd_lower = lower(CommandLine)
+| where
+    match(cmd_lower, "bypass")
+    OR match(cmd_lower, "hidden")
+    OR match(cmd_lower, "encodedcommand")
+    OR match(cmd_lower, " -enc ")
+    OR match(cmd_lower, "iex")
+    OR match(cmd_lower, "invoke-expression")
+    OR match(cmd_lower, "downloadfile")
+    OR match(cmd_lower, "downloadstring")
+    OR match(cmd_lower, "webclient")
+    OR match(cmd_lower, "invoke-webrequest")
+    OR match(cmd_lower, "bitstransfer")
+    OR match(cmd_lower, "net.webclient")
+| table
+    _time,
+    Computer,
+    User,
+    Image,
+    CommandLine,
+    ParentImage,
+    ParentCommandLine,
+    ProcessId,
+    CurrentDirectory
+| sort -_time
+| rename
+    Computer            as "Endpoint",
+    Image               as "Process",
+    CommandLine         as "PS_Command",
+    ParentImage         as "Parent_Process",
+    CurrentDirectory    as "Working_Dir"
+
+/*
+ * MITRE T1059.001 — PowerShell download cradle detection
+ * Catches the most common payload delivery one-liner
+ */
+index=main
+    sourcetype="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational"
+    EventCode=1
+    Image="*\\powershell.exe"
+    CommandLine="*(New-Object*Net.WebClient)*"
+| table _time, Computer, User, CommandLine, ParentImage

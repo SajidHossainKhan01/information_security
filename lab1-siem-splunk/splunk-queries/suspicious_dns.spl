@@ -1,0 +1,20 @@
+/*
+ * suspicious_dns.spl
+ * Use Case 3: Suspicious Domain Lookup Detection
+ * Identifies DNS queries to unusual domains — possible C2 or data exfil.
+ * Excludes known-good Microsoft, Bing, MSN domains.
+ *
+ * BOTSv1 | stream:dns
+ */
+
+index=botsv1 sourcetype="stream:dns"
+  "query{}"=*.*
+  NOT "query{}"=*.bing.com
+  NOT "query{}"=*.arpa
+  NOT "query{}"=*.microsoft.com
+  NOT "query{}"=*.msn.com
+  NOT "query{}"=*.info
+  NOT "query{}"=*.local
+| stats count by src_ip, "query{}"
+| sort -count
+| rename "query{}" as "Queried_Domain", src_ip as "Source_IP"

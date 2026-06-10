@@ -1,0 +1,19 @@
+/*
+ * web_recon.spl
+ * Use Case 6 & 7: Web Reconnaissance & Joomla Admin Brute Force
+ * Identifies which source IPs are probing the target web server,
+ * and specifically brute-forcing the Joomla admin login page.
+ *
+ * BOTSv1 | stream:http
+ */
+
+/* --- Reconnaissance: identify attackers targeting the site --- */
+index=botsv1 sourcetype=stream:http site="imreallynotbatman.com"
+| stats count by src_ip
+| sort -count
+
+/* --- Joomla admin brute force --- */
+index=botsv1 sourcetype="stream:http" uri="/joomla/administrator/index.php"
+| stats count by src_ip, http_user_agent
+| sort -count
+| where count > 10

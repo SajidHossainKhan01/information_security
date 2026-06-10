@@ -1,0 +1,39 @@
+/*
+ * t1053_scheduled_task.spl
+ * Assignment: Adversary Emulation & Detection Lab
+ *
+ * ATT&CK Technique : T1053.005 — Scheduled Task/Job: Scheduled Task
+ * Tactic           : Persistence, Privilege Escalation
+ * Atomic Test      : Invoke-AtomicTest T1053.005
+ *
+ * Detection Logic:
+ *   Sysmon Event ID 1 (Process Create) fires when schtasks.exe is spawned.
+ *   Attackers use schtasks.exe to register persistent tasks that survive reboots.
+ *   Look for schtasks.exe execution with /create flag from unusual parent processes.
+ *
+ * Expected fields: Image, CommandLine, ParentImage, User, ProcessId
+ */
+
+index=main
+    sourcetype="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational"
+    EventCode=1
+    (Image="*\\schtasks.exe" OR Image="*\\taskeng.exe" OR Image="*\\at.exe")
+| eval CommandLine=lower(CommandLine)
+| where match(CommandLine, "/create") OR match(CommandLine, "-create")
+| table
+    _time,
+    Computer,
+    User,
+    Image,
+    CommandLine,
+    ParentImage,
+    ParentCommandLine,
+    ProcessId,
+    ParentProcessId
+| sort -_time
+| rename
+    Computer        as "Endpoint",
+    Image           as "Process",
+    ParentImage     as "Parent_Process",
+    CommandLine     as "Full_Command",
+    ProcessId       as "PID"

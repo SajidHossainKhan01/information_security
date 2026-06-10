@@ -1,0 +1,15 @@
+/*
+ * user_execution.spl
+ * Use Case 1: User Account Involved in Execution
+ * Correlates process creation events with account names.
+ * Helps identify which user ran what process.
+ *
+ * BOTSv1 | WinEventLog:Security
+ */
+
+index=botsv1 source="WinEventLog:Security"
+  NOT "*splunk*"
+| stats count by Account_Name, New_Process_Name
+| sort -count
+| where count > 1
+| rename Account_Name as "User", New_Process_Name as "Process"

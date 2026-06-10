@@ -1,0 +1,14 @@
+/*
+ * user_agents.spl
+ * Use Case 4: Suspicious User Agents
+ * Identifies non-standard user agents — tools like curl, python-requests,
+ * sqlmap, and scanner frameworks often have distinctive UA strings.
+ *
+ * BOTSv1 | stream:http
+ */
+
+index=botsv1 sourcetype="stream:http"
+| search NOT http_user_agent IN ("Mozilla/5.0*", "Mozilla/4.0*", "Opera*")
+| stats count by http_user_agent
+| sort -count
+| where count > 1

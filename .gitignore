@@ -1,0 +1,60 @@
+# =============================================================================
+# .gitignore — infosec-lab
+# =============================================================================
+
+# NEVER commit these — sensitive lab artifacts
+*.key
+*.pem
+*.bin
+*.enc
+*.pcap
+*.pcapng
+*.pot           # hashcat potfile (cracked hashes)
+*.hash
+cracked_*.txt
+john.pot
+
+# Wordlists (too large for git; use apt / SecLists)
+rockyou.txt
+*.wordlist
+passwords.txt
+
+# Executables / payloads
+*.exe
+*.dll
+*.msi
+rasd.exe
+*.hta
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+venv/
+.venv/
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Splunk output / logs
+*.log
+splunk_export_*.csv
+
+# VeraCrypt containers
+*.vc
+*.hc
+
+# Temp
+*.tmp
+*.bak
+/tmp/

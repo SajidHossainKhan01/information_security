@@ -1,0 +1,12 @@
+/*
+ * webshell.spl
+ * Use Case 9: Backdoor & Web Shell Upload Detection
+ * Detects HTTP POST requests uploading PHP/PHTML files — web shell indicators.
+ *
+ * BOTSv1 | stream:http
+ */
+
+index=botsv1 sourcetype="stream:http" http_method="POST"
+| search "part_filename" IN ("*.php*", "*.phtml*", "*.asp*", "*.aspx*", "*.jsp*")
+| table _time, src_ip, dest_ip, part_filename, uri, http_user_agent
+| sort -_time

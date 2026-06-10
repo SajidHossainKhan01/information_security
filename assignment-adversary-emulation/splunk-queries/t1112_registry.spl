@@ -1,0 +1,72 @@
+/*
+ * t1112_registry.spl
+ * Assignment: Adversary Emulation & Detection Lab
+ *
+ * ATT&CK Technique : T1112 — Modify Registry
+ * Tactic           : Defense Evasion
+ * Atomic Test      : Invoke-AtomicTest T1112
+ *
+ * Detection Logic:
+ *   Attackers modify the Windows registry to:
+ *     - Establish persistence (Run keys, services)
+ *     - Disable security controls (UAC, Windows Defender, firewall)
+ *     - Hide malicious configuration (C2 addresses, tool settings)
+ *
+ *   High-value registry keys to monitor:
+ *     HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run  → Autorun persistence
+ *     HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run  → User-level autorun
+ *     HKLM\SYSTEM\CurrentControlSet\Services              → Service persistence
+ *     HKLM\SOFTWARE\Policies\Microsoft\Windows Defender   → Defender tampering
+ *     HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon → Login hooking
+ *
+ * Sysmon Event ID 13: Registry Value Set
+ * Sysmon Event ID 12: Registry Object Added/Deleted
+ * Sysmon Event ID 14: Registry Key/Value Renamed
+ */
+
+/* Detect modifications to persistence and security registry locations */
+index=main
+    sourcetype="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational"
+    (EventCode=12 OR EventCode=13 OR EventCode=14)
+    (
+        TargetObject="*\\CurrentVersion\\Run*"
+        OR TargetObject="*\\CurrentVersion\\RunOnce*"
+        OR TargetObject="*\\Windows Defender*"
+        OR TargetObject="*\\DisableAntiSpyware*"
+        OR TargetObject="*\\Winlogon\\*"
+        OR TargetObject="*\\CurrentControlSet\\Services\\*"
+        OR TargetObject="*\\SecurityCenter*"
+    )
+| eval EventType=case(
+    EventCode=12, "Registry Key Created/Deleted",
+    EventCode=13, "Registry Value Set",
+    EventCode=14, "Registry Key/Value Renamed",
+    true(), "Unknown"
+)
+| table
+    _time,
+    EventType,
+    Computer,
+    User,
+    Image,
+    TargetObject,
+    Details,
+    ProcessId
+| sort -_time
+| rename
+    Computer        as "Endpoint",
+    Image           as "Modifying_Process",
+    TargetObject    as "Registry_Key",
+    Details         as "New_Value",
+    ProcessId       as "PID"
+
+/*
+ * Targeted: detect any process writing to the Run key
+ * (classic persistence — runs payload every time user logs in)
+ */
+index=main
+    sourcetype="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational"
+    EventCode=13
+    TargetObject="*\\CurrentVersion\\Run\\*"
+| table _time, Computer, User, Image, TargetObject, Details
+| rename Computer as "Endpoint", Image as "Process", TargetObject as "Run_Key", Details as "Value_Written"

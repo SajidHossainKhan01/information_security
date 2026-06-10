@@ -1,0 +1,53 @@
+/*
+ * t1218_mshta.spl
+ * Assignment: Adversary Emulation & Detection Lab
+ *
+ * ATT&CK Technique : T1218.005 — System Binary Proxy Execution: Mshta
+ * Tactic           : Defense Evasion
+ * Atomic Test      : Invoke-AtomicTest T1218.005
+ *
+ * Detection Logic:
+ *   MSHTA (Microsoft HTML Application Host) executes .hta files, which can
+ *   contain VBScript or JScript. Attackers use it to execute malicious code
+ *   while bypassing application whitelisting, because mshta.exe is a signed
+ *   Microsoft binary. Look for mshta.exe spawning unexpected child processes
+ *   or executing remote URLs / scripts.
+ *
+ * Sysmon Event ID 1: Process Create
+ */
+
+index=main
+    sourcetype="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational"
+    EventCode=1
+    Image="*\\mshta.exe"
+| table
+    _time,
+    Computer,
+    User,
+    Image,
+    CommandLine,
+    ParentImage,
+    ParentCommandLine,
+    ProcessId,
+    ParentProcessId,
+    Hashes
+| sort -_time
+| rename
+    Computer        as "Endpoint",
+    Image           as "Process",
+    CommandLine     as "MSHTA_Command",
+    ParentImage     as "Parent_Process",
+    Hashes          as "Process_Hashes"
+
+/*
+ * Extended detection — also check for mshta spawning powershell/cmd/wscript
+ * (indicates code execution after mshta loaded a malicious .hta)
+ */
+
+index=main
+    sourcetype="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational"
+    EventCode=1
+    ParentImage="*\\mshta.exe"
+    (Image="*\\powershell.exe" OR Image="*\\cmd.exe" OR Image="*\\wscript.exe" OR Image="*\\cscript.exe")
+| table _time, Computer, User, Image, CommandLine, ParentImage, ParentCommandLine
+| rename Computer as "Endpoint", Image as "Child_Process", ParentImage as "Parent_mshta"

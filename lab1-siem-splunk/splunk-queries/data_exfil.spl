@@ -1,0 +1,21 @@
+/*
+ * data_exfil.spl
+ * Use Case 5: Network Spike / Huge Data Transfer (Potential Exfiltration)
+ * Identifies top source IPs by total bytes transferred.
+ * Large outbound volume from a single host = potential data exfiltration.
+ *
+ * BOTSv1 | any sourcetype with bytes field
+ */
+
+index=botsv1
+| stats sum(bytes) as total_bytes by src_ip
+| sort -total_bytes
+| head 10
+| eval total_mb = round(total_bytes/1024/1024, 2)
+| table src_ip, total_bytes, total_mb
+| rename total_mb as "Total_MB", src_ip as "Source_IP"
+
+/* --- Combined detection query (all use cases) --- */
+index=botsv1 sourcetype="stream:http" (status=404 OR status=500) AND http_method=POST
+| stats count by src_ip, dest_ip
+| where count > 50

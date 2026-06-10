@@ -1,0 +1,12 @@
+/*
+ * sql_injection.spl
+ * Use Case 8: Web Defacement / SQL Injection Detection
+ * Searches HTTP traffic for classic SQL injection keywords.
+ *
+ * BOTSv1 | stream:http
+ */
+
+index=botsv1 sourcetype=stream:http
+| search "union" OR "select" OR "drop" OR "--" OR "1=1" OR "' OR '" OR "xp_cmdshell"
+| table _time, src_ip, dest_ip, uri_path, form_data, http_method
+| sort -_time

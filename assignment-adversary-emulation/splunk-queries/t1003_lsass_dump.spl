@@ -1,0 +1,60 @@
+/*
+ * t1003_lsass_dump.spl
+ * Assignment: Adversary Emulation & Detection Lab
+ *
+ * ATT&CK Technique : T1003.001 — OS Credential Dumping: LSASS Memory
+ * Tactic           : Credential Access
+ * Atomic Test      : Invoke-AtomicTest T1003.001
+ *
+ * Detection Logic:
+ *   LSASS (Local Security Authority Subsystem Service) stores credentials
+ *   in memory. Attackers dump lsass.exe memory to extract password hashes,
+ *   Kerberos tickets, and plaintext credentials (Mimikatz, procdump, etc.).
+ *
+ *   Sysmon Event ID 10 (ProcessAccess) fires when one process opens a handle
+ *   to another with specific access rights. LSASS dumps require:
+ *     - GrantedAccess: 0x1010 / 0x1410 / 0x1fffff (full memory read)
+ *     - TargetImage: *\lsass.exe
+ *
+ * Sysmon Event ID 10: Process Access
+ */
+
+/* Primary detection — any process reading LSASS memory */
+index=main
+    sourcetype="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational"
+    EventCode=10
+    TargetImage="*\\lsass.exe"
+| eval GrantedAccess_dec=tonumber(GrantedAccess, 16)
+| where GrantedAccess_dec >= tonumber("0x1010", 16)
+| table
+    _time,
+    Computer,
+    SourceImage,
+    SourceUser,
+    TargetImage,
+    GrantedAccess,
+    CallTrace,
+    SourceProcessId,
+    TargetProcessId
+| sort -_time
+| rename
+    Computer        as "Endpoint",
+    SourceImage     as "Attacker_Process",
+    SourceUser      as "User",
+    TargetImage     as "Target_LSASS",
+    GrantedAccess   as "Access_Rights",
+    CallTrace       as "Call_Stack"
+
+/*
+ * Secondary: detect procdump / rundll32 comsvcs MiniDump targeting lsass
+ */
+index=main
+    sourcetype="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational"
+    EventCode=1
+    (
+        (Image="*\\procdump*" AND CommandLine="*lsass*")
+        OR (Image="*\\rundll32.exe" AND CommandLine="*comsvcs*" AND CommandLine="*MiniDump*")
+        OR (Image="*\\taskmgr.exe" AND CommandLine="*lsass*")
+    )
+| table _time, Computer, User, Image, CommandLine, ParentImage
+| rename Computer as "Endpoint", Image as "Dump_Tool"
